@@ -146,42 +146,29 @@ namespace MojiCollaTool
         {
             if(_runEvent == false) return;
 
-            if(sender == TopTextBox)
-            {
-                CanvasData.ImageMarginTop = TopTextBox.Value;
-            }
-            else if (sender == BottomTextBox)
-            {
-                CanvasData.ImageMarginBottom = BottomTextBox.Value;
-            }
-            else if (sender == LeftTextBox)
-            {
-                CanvasData.ImageMarginLeft = LeftTextBox.Value;
-            }
-            else if(sender == RightTextBox)
-            {
-                CanvasData.ImageMarginRight = RightTextBox.Value;
-            }
-
-            CanvasData.UpdateCanvasSize();
-
-            //  画面に設定を反映させる
-            UpdateView();
-
-            _mainWindow?.UpdateCanvas();
+            ApplyMargins(LeftTextBox.Value, TopTextBox.Value, RightTextBox.Value, BottomTextBox.Value);
         }
 
         private void ResetButton_Click(object sender, RoutedEventArgs e)
         {
-            //  設定を初期化する
-            CanvasData.InitMargin();
-            CanvasData.UpdateCanvasSize();
-
-            //  画面に設定を反映させる
-            UpdateView();
-
-            _mainWindow?.UpdateCanvas();
+            ApplyMargins(0, 0, 0, 0);
         }
 
+        private void ApplyMargins(int left, int top, int right, int bottom)
+        {
+            // 画像の原点は左・上の余白の増減分だけ移動する。
+            int deltaX = left - CanvasData.ImageMarginLeft;
+            int deltaY = top - CanvasData.ImageMarginTop;
+
+            CanvasData.ImageMarginLeft = left;
+            CanvasData.ImageMarginTop = top;
+            CanvasData.ImageMarginRight = right;
+            CanvasData.ImageMarginBottom = bottom;
+            CanvasData.UpdateCanvasSize();
+
+            _mainWindow?.MoveMojiPanels(deltaX, deltaY);
+            UpdateView();
+            _mainWindow?.UpdateCanvas();
+        }
     }
 }

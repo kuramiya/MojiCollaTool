@@ -53,13 +53,15 @@ namespace MojiCollaTool
         private string? lastUsedDirectory = string.Empty;
 
         private string? projectName;
+        private const string OpenImageFolderSetting = "OpenImageFolder.txt";
+        private const string OpenProjectFolderSetting = "OpenProjectFolder.txt";
         private const string ProjectFolderSetting = "ProjectFolder.txt";
         private const string ImageFolderSetting = "ImageFolder.txt";
 
         private static readonly string settingsDirectory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MojiCollaTool");
 
-        private string? GetSaveDirectory(string setting)
+        private string? GetDialogDirectory(string setting)
         {
             try
             {
@@ -78,7 +80,7 @@ namespace MojiCollaTool
             return lastUsedDirectory;
         }
 
-        private void RememberSaveDirectory(string setting, string filePath)
+        private void RememberDirectory(string setting, string filePath)
         {
             lastUsedDirectory = System.IO.Path.GetDirectoryName(filePath);
             if (string.IsNullOrEmpty(lastUsedDirectory)) return;
@@ -90,7 +92,7 @@ namespace MojiCollaTool
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // 保存先の記録に失敗しても、ファイルの保存自体は完了している。
+                // フォルダの記録に失敗しても、完了した読み込みや保存は有効。
                 DataIO.WriteErrorLog(ex.ToString());
             }
         }
@@ -145,7 +147,7 @@ namespace MojiCollaTool
             }
 
             OpenFileDialog openFileDialog = new OpenFileDialog();
-            if (string.IsNullOrEmpty(lastUsedDirectory) == false) openFileDialog.InitialDirectory = lastUsedDirectory;
+            openFileDialog.InitialDirectory = GetDialogDirectory(OpenImageFolderSetting);
             openFileDialog.Filter = "image files|*.jpg;*.png;";
             var dialogResult = openFileDialog.ShowDialog();
 
@@ -179,7 +181,7 @@ namespace MojiCollaTool
                 //  画像を作業ディレクトリにコピーする
                 DataIO.CopyImageToWorkingDirectory(1, openFileDialog.FileName);
 
-                lastUsedDirectory = System.IO.Path.GetDirectoryName(openFileDialog.FileName);
+                RememberDirectory(OpenImageFolderSetting, openFileDialog.FileName);
             }
             catch (Exception ex)
             {
@@ -196,7 +198,7 @@ namespace MojiCollaTool
         private void SwapImageButton_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog openFileDialog = new OpenFileDialog();
-            if (string.IsNullOrEmpty(lastUsedDirectory) == false) openFileDialog.InitialDirectory = lastUsedDirectory;
+            openFileDialog.InitialDirectory = GetDialogDirectory(OpenImageFolderSetting);
             openFileDialog.Filter = "image files|*.jpg;*.png;";
             var dialogResult = openFileDialog.ShowDialog();
 
@@ -238,7 +240,7 @@ namespace MojiCollaTool
                 //  画像を作業ディレクトリにコピーする
                 DataIO.CopyImageToWorkingDirectory(1, filePath);
 
-                lastUsedDirectory = System.IO.Path.GetDirectoryName(filePath);
+                RememberDirectory(OpenImageFolderSetting, filePath);
             }
             catch (Exception ex)
             {
@@ -254,7 +256,7 @@ namespace MojiCollaTool
         private void MultiImageButton_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog openFileDialog = new OpenFileDialog();
-            if (string.IsNullOrEmpty(lastUsedDirectory) == false) openFileDialog.InitialDirectory = lastUsedDirectory;
+            openFileDialog.InitialDirectory = GetDialogDirectory(OpenImageFolderSetting);
             openFileDialog.Filter = "image files|*.jpg;*.png;";
             var dialogResult = openFileDialog.ShowDialog();
 
@@ -297,7 +299,7 @@ namespace MojiCollaTool
                 //  画像を作業ディレクトリにコピーする
                 DataIO.CopyImageToWorkingDirectory(2, openFileDialog.FileName);
 
-                lastUsedDirectory = System.IO.Path.GetDirectoryName(openFileDialog.FileName);
+                RememberDirectory(OpenImageFolderSetting, openFileDialog.FileName);
             }
             catch (Exception ex)
             {
@@ -351,7 +353,7 @@ namespace MojiCollaTool
             }
 
             OpenFileDialog openFileDialog = new OpenFileDialog();
-            if (string.IsNullOrEmpty(lastUsedDirectory) == false) openFileDialog.InitialDirectory = lastUsedDirectory;
+            openFileDialog.InitialDirectory = GetDialogDirectory(OpenProjectFolderSetting);
             openFileDialog.Filter = "mctzip project file|*.mctzip";
             var dialogResult = openFileDialog.ShowDialog();
 
@@ -415,7 +417,7 @@ namespace MojiCollaTool
                 }
 
                 projectName = System.IO.Path.GetFileNameWithoutExtension(filePath);
-                lastUsedDirectory = System.IO.Path.GetDirectoryName(filePath);
+                RememberDirectory(OpenProjectFolderSetting, filePath);
             }
             catch (Exception ex)
             {
@@ -426,7 +428,7 @@ namespace MojiCollaTool
         private void SaveProjectButton_Click(object sender, RoutedEventArgs e)
         {
             SaveFileDialog saveFileDialog = new SaveFileDialog();
-            saveFileDialog.InitialDirectory = GetSaveDirectory(ProjectFolderSetting);
+            saveFileDialog.InitialDirectory = GetDialogDirectory(ProjectFolderSetting);
             saveFileDialog.Filter = "mctzip project file|*.mctzip";
             saveFileDialog.FileName = projectName != null ? projectName + ".mctzip" : $"MCToolProject{DateTime.Now:yyyyMMdd-HHmmss}.mctzip";
 
@@ -439,7 +441,7 @@ namespace MojiCollaTool
                 DataIO.WriteWorkingDirToProjectDataFile(saveFileDialog.FileName, _mojiPanels.Select(x => x.MojiData), CanvasData);
 
                 projectName = System.IO.Path.GetFileNameWithoutExtension(saveFileDialog.FileName);
-                RememberSaveDirectory(ProjectFolderSetting, saveFileDialog.FileName);
+                RememberDirectory(ProjectFolderSetting, saveFileDialog.FileName);
 
                 ShowInfoDialog($"{saveFileDialog.FileName} プロジェクト保存完了");
             }
@@ -575,7 +577,7 @@ namespace MojiCollaTool
         private void OutputImageButton_Click(object sender, RoutedEventArgs e)
         {
             SaveFileDialog saveFileDialog = new SaveFileDialog();
-            saveFileDialog.InitialDirectory = GetSaveDirectory(ImageFolderSetting);
+            saveFileDialog.InitialDirectory = GetDialogDirectory(ImageFolderSetting);
             saveFileDialog.Filter = "png file|*.png|jpg file|*.jpg";
             saveFileDialog.FileName = projectName != null ? projectName + ".png" : $"MojiColla{DateTime.Now:yyyyMMdd-HHmmss}.png";
             var dialogResult = saveFileDialog.ShowDialog();
@@ -599,7 +601,7 @@ namespace MojiCollaTool
                     MainCanvas.ToImage(saveFileDialog.FileName, new PngBitmapEncoder());
                 }
 
-                RememberSaveDirectory(ImageFolderSetting, saveFileDialog.FileName);
+                RememberDirectory(ImageFolderSetting, saveFileDialog.FileName);
 
                 ShowInfoDialog($"{saveFileDialog.FileName} 画像出力完了");
             }
@@ -665,6 +667,20 @@ namespace MojiCollaTool
             {
                 _canvasEditWindow = new CanvasEditWindow(CanvasData, this);
                 _canvasEditWindow.Show();
+            }
+        }
+
+        internal void MoveMojiPanels(int deltaX, int deltaY)
+        {
+            if (deltaX == 0 && deltaY == 0) return;
+
+            foreach (var panel in _mojiPanels)
+            {
+                var data = panel.MojiData;
+                data.X += deltaX;
+                data.Y += deltaY;
+                panel.UpdateXYView();
+                panel.MojiWindow?.UpdateXY(data.X, data.Y);
             }
         }
 
