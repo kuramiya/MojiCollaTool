@@ -438,6 +438,7 @@ namespace MojiCollaTool
 
             try
             {
+                FlushTextPreviews();
                 DataIO.WriteWorkingDirToProjectDataFile(saveFileDialog.FileName, _mojiPanels.Select(x => x.MojiData), CanvasData);
 
                 projectName = System.IO.Path.GetFileNameWithoutExtension(saveFileDialog.FileName);
@@ -574,6 +575,11 @@ namespace MojiCollaTool
             }
         }
 
+        private void FlushTextPreviews()
+        {
+            foreach (var panel in _mojiPanels) panel.FlushPreview();
+        }
+
         private void OutputImageButton_Click(object sender, RoutedEventArgs e)
         {
             SaveFileDialog saveFileDialog = new SaveFileDialog();
@@ -590,6 +596,7 @@ namespace MojiCollaTool
             try
             {
                 //  画像出力前に、100%サイズに戻す（あとで戻す）                
+                FlushTextPreviews();
                 UpdateScale(100);
 
                 if(saveFileDialog.FileName.EndsWith("jpg"))

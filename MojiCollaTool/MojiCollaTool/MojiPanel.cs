@@ -13,6 +13,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace MojiCollaTool
 {
@@ -62,6 +63,10 @@ namespace MojiCollaTool
         /// 縦書きで開業が起きた際に、元の場所に戻すために使用する
         /// </summary>
         private double previousWidth;
+        private readonly DispatcherTimer previewTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(33)
+        };
 
         private MainWindow mainWindow;
 
@@ -92,6 +97,7 @@ namespace MojiCollaTool
 
         private void Init()
         {
+            previewTimer.Tick += (_, _) => FlushPreview();
             MojiWindow = new MojiWindow(this);
 
             AddChild(backgroundGrid);
@@ -192,12 +198,14 @@ namespace MojiCollaTool
         private void MojiPanel_MouseDown(object sender, MouseButtonEventArgs e)
         {
             var element = (UIElement)sender;
+            FlushPreview();
             dragStart = e.GetPosition(element);
             element.CaptureMouse();
         }
 
         private void MojiPanel_Unloaded(object sender, RoutedEventArgs e)
         {
+            previewTimer.Stop();
             if (MojiWindow != null)
             {
                 //  パネルがアンロード（削除？）されるタイミングで、内部保持のウィンドウに終了フラグを立て、クローズする
@@ -217,16 +225,30 @@ namespace MojiCollaTool
             Margin = new Thickness(MojiData.X, MojiData.Y, 0, 0);
         }
 
+        // 入力が続いてもタイマーを延長せず、次の更新で最新の本文を描画する。
+        internal void SchedulePreview()
+        {
+            if (!previewTimer.IsEnabled) previewTimer.Start();
+        }
+
+        internal void FlushPreview()
+        {
+            if (previewTimer.IsEnabled) UpdateMojiView(false);
+        }
+
         /// <summary>
         /// 文字の表示を更新する
         /// </summary>
         public void UpdateMojiView(bool isTextDecorationUpdated)
         {
-            //  文字パネルの中身をクリアする
+            previewTimer.Stop();
+
+            // 再利用する文字を親から外してから、古い行も取り除く。
             foreach (StackPanel child in stackPanel.Children)
             {
                 child.Children.Clear();
             }
+            stackPanel.Children.Clear();
 
             //  文字の装飾が更新された場合、プールされている文字は再利用できない
             //  文字のプールをクリ化する
@@ -281,14 +303,7 @@ namespace MojiCollaTool
                         break;
                 }
 
-                var characters = new List<Char>(line);
-
-                //  空の行だった場合、配置されずにずれるため、全角スペースを入れておく
-                if (characters.Count <= 0)
-                {
-                    characters.Add('　');
-                }
-
+                var characters = line.Length == 0 ? "　" : line;
                 foreach (var character in characters)
                 {
                     //  縦書きのために、１文字ずつ文字を作成する
@@ -351,13 +366,11 @@ namespace MojiCollaTool
                 backgroundGrid.RenderTransform = null;
             }
             
-            //  レイアウトを計算し直すために呼んでいる
-           UpdateLayout();
-
-            if(MojiData.TextDirection == TextDirection.Tategaki)
+            if (MojiData.TextDirection == TextDirection.Tategaki)
             {
-                //  縦書きで前回より位置がずれた場合、X座標を元の位置に戻す
-                if(previousWidth > 0)
+                // 右端の位置補正に必要なこのブロックの幅だけを計測する。
+                backgroundGrid.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (previousWidth > 0 && previousWidth != backgroundGrid.DesiredSize.Width)
                 {
                     Margin = new Thickness(Math.Round(Margin.Left - (backgroundGrid.DesiredSize.Width - previousWidth)), Margin.Top, Margin.Right, Margin.Bottom);
                     MojiData.X = Margin.Left;

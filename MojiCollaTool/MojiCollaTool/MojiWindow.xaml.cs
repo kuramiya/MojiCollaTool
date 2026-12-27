@@ -50,6 +50,7 @@ namespace MojiCollaTool
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            if (IsHideOnly) _mojiPanel.FlushPreview();
             //  画面が閉じられても、隠すだけにしている
             //  ただしこの場合だとアプリが終わってもウィンドウが保持されたままとなりアプリが終了しない
             //  隠すのをやめるフラグを設定することで終了可能にする
@@ -132,8 +133,6 @@ namespace MojiCollaTool
 
         public void UpdateMojiView(bool isTextDecoraitonUpdated)
         {
-            _mojiPanel.MojiData.FullText = TextTextBox.Text;
-            Title = $"[{_mojiPanel.MojiData.Id}] {_mojiPanel.MojiData.ExampleText}";
             _mojiPanel.MojiData.FontSize = FontSizeTextBox.Value;
             _mojiPanel.MojiData.X = LocationXTextBox.Value;
             _mojiPanel.MojiData.Y = LocationYTextBox.Value;
@@ -160,14 +159,29 @@ namespace MojiCollaTool
         {
             if (_runEvent == false) return;
 
-            UpdateMojiView(false);
+            var data = _mojiPanel.MojiData;
+            data.FullText = TextTextBox.Text;
+            Title = $"[{data.Id}] {data.ExampleText}";
+            _mojiPanel.SchedulePreview();
         }
 
         private void TextBox_ValueChanged(object sender, UpDownTextBoxEvent e)
         {
             if (_runEvent == false) return;
 
-            UpdateMojiView(true);
+            if (sender == LocationXTextBox || sender == LocationYTextBox)
+            {
+                _mojiPanel.MojiData.X = LocationXTextBox.Value;
+                _mojiPanel.MojiData.Y = LocationYTextBox.Value;
+                _mojiPanel.UpdateXYView();
+                return;
+            }
+
+            // 行間、回転、背景は文字自体の描画に影響しない。
+            bool rebuildCharacters = sender == FontSizeTextBox || sender == CharacterMarginTextBox
+                || sender == BorderThicknessTextBox || sender == BorderBlurrRadiusTextBox
+                || sender == SecondBorderThicknessTextBox || sender == SecondBorderBlurrRadiusTextBox;
+            UpdateMojiView(rebuildCharacters);
         }
 
         private void ComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -181,7 +195,7 @@ namespace MojiCollaTool
         {
             if (_runEvent == false) return;
 
-            UpdateMojiView(true);
+            UpdateMojiView(sender != BackgroundBoxCheckBox);
         }
 
         private void ColorButton_Click(Color currentColor, Action<Color> action)
@@ -237,7 +251,7 @@ namespace MojiCollaTool
             {
                 _mojiPanel.MojiData.BackgroundBoxColor = color;
                 ((Button)sender).Background = new SolidColorBrush(color);
-                _mojiPanel.UpdateMojiView(true);
+                _mojiPanel.UpdateMojiView(false);
             });
         }
 
@@ -247,7 +261,7 @@ namespace MojiCollaTool
             {
                 _mojiPanel.MojiData.BackgroundBoxBorderColor = color;
                 ((Button)sender).Background = new SolidColorBrush(color);
-                _mojiPanel.UpdateMojiView(true);
+                _mojiPanel.UpdateMojiView(false);
             });
         }
 
