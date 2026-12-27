@@ -64,7 +64,7 @@
             </StackPanel>
         </Grid>
         <GroupBox Header="テキスト" Grid.Row="1">
-            <TextBox x:Name="TextTextBox" Text="サンプル" AcceptsReturn="True" FontSize="20" TextWrapping="Wrap" FontFamily="{Binding ElementName=FontFamilyComboBox, Path=SelectedValue}" VerticalScrollBarVisibility="Visible" Margin="5" TextChanged="TextBox_TextChanged"/>
+            <TextBox x:Name="TextTextBox" Text="サンプル" AcceptsReturn="True" FontSize="20" TextWrapping="Wrap" VerticalScrollBarVisibility="Visible" Margin="5" TextChanged="TextBox_TextChanged"/>
         </GroupBox>
         <Expander Header="文字設定" Grid.Row="2" IsExpanded="True">
             <StackPanel Orientation="Vertical" CanVerticallyScroll="True">
