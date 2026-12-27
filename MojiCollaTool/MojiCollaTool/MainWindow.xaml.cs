@@ -52,6 +52,49 @@ namespace MojiCollaTool
         /// </summary>
         private string? lastUsedDirectory = string.Empty;
 
+        private string? projectName;
+        private const string ProjectFolderSetting = "ProjectFolder.txt";
+        private const string ImageFolderSetting = "ImageFolder.txt";
+
+        private static readonly string settingsDirectory = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MojiCollaTool");
+
+        private string? GetSaveDirectory(string setting)
+        {
+            try
+            {
+                var path = System.IO.Path.Combine(settingsDirectory, setting);
+                if (File.Exists(path))
+                {
+                    var directory = File.ReadAllText(path);
+                    if (Directory.Exists(directory)) return directory;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                DataIO.WriteErrorLog(ex.ToString());
+            }
+
+            return lastUsedDirectory;
+        }
+
+        private void RememberSaveDirectory(string setting, string filePath)
+        {
+            lastUsedDirectory = System.IO.Path.GetDirectoryName(filePath);
+            if (string.IsNullOrEmpty(lastUsedDirectory)) return;
+
+            try
+            {
+                Directory.CreateDirectory(settingsDirectory);
+                File.WriteAllText(System.IO.Path.Combine(settingsDirectory, setting), lastUsedDirectory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 保存先の記録に失敗しても、ファイルの保存自体は完了している。
+                DataIO.WriteErrorLog(ex.ToString());
+            }
+        }
+
         private bool _runEvent = false;
 
         public MainWindow()
@@ -117,6 +160,7 @@ namespace MojiCollaTool
                 CanvasData.Init();
 
                 //  作業ディレクトリを初期化する
+                projectName = null;
                 DataIO.InitWorkingDirectory();
 
                 //  今の画像の表示を削除する
@@ -335,6 +379,7 @@ namespace MojiCollaTool
                 UnloadImage(ImageControl2);
 
                 //  作業ディレクトリを初期化する
+                projectName = null;
                 DataIO.InitWorkingDirectory();
 
                 //  プロジェクトファイルを作業ディレクトリに展開する
@@ -369,6 +414,7 @@ namespace MojiCollaTool
                     AddMojiPanel(new MojiPanel(mojiData, this));
                 }
 
+                projectName = System.IO.Path.GetFileNameWithoutExtension(filePath);
                 lastUsedDirectory = System.IO.Path.GetDirectoryName(filePath);
             }
             catch (Exception ex)
@@ -380,9 +426,9 @@ namespace MojiCollaTool
         private void SaveProjectButton_Click(object sender, RoutedEventArgs e)
         {
             SaveFileDialog saveFileDialog = new SaveFileDialog();
-            if (string.IsNullOrEmpty(lastUsedDirectory) == false) saveFileDialog.InitialDirectory = lastUsedDirectory;
+            saveFileDialog.InitialDirectory = GetSaveDirectory(ProjectFolderSetting);
             saveFileDialog.Filter = "mctzip project file|*.mctzip";
-            saveFileDialog.FileName = $"MCToolProject{DateTime.Now:yyyyMMdd-HHmmss}.mctzip";
+            saveFileDialog.FileName = projectName != null ? projectName + ".mctzip" : $"MCToolProject{DateTime.Now:yyyyMMdd-HHmmss}.mctzip";
 
             var dialogResult = saveFileDialog.ShowDialog();
 
@@ -392,7 +438,8 @@ namespace MojiCollaTool
             {
                 DataIO.WriteWorkingDirToProjectDataFile(saveFileDialog.FileName, _mojiPanels.Select(x => x.MojiData), CanvasData);
 
-                lastUsedDirectory = System.IO.Path.GetDirectoryName(saveFileDialog.FileName);
+                projectName = System.IO.Path.GetFileNameWithoutExtension(saveFileDialog.FileName);
+                RememberSaveDirectory(ProjectFolderSetting, saveFileDialog.FileName);
 
                 ShowInfoDialog($"{saveFileDialog.FileName} プロジェクト保存完了");
             }
@@ -528,9 +575,9 @@ namespace MojiCollaTool
         private void OutputImageButton_Click(object sender, RoutedEventArgs e)
         {
             SaveFileDialog saveFileDialog = new SaveFileDialog();
-            if (string.IsNullOrEmpty(lastUsedDirectory) == false) saveFileDialog.InitialDirectory = lastUsedDirectory;
+            saveFileDialog.InitialDirectory = GetSaveDirectory(ImageFolderSetting);
             saveFileDialog.Filter = "png file|*.png|jpg file|*.jpg";
-            saveFileDialog.FileName = $"MojiColla{DateTime.Now:yyyyMMdd-HHmmss}.png";
+            saveFileDialog.FileName = projectName != null ? projectName + ".png" : $"MojiColla{DateTime.Now:yyyyMMdd-HHmmss}.png";
             var dialogResult = saveFileDialog.ShowDialog();
 
             if (dialogResult.HasValue == false || dialogResult.Value == false) return;
@@ -552,7 +599,7 @@ namespace MojiCollaTool
                     MainCanvas.ToImage(saveFileDialog.FileName, new PngBitmapEncoder());
                 }
 
-                lastUsedDirectory = System.IO.Path.GetDirectoryName(saveFileDialog.FileName);
+                RememberSaveDirectory(ImageFolderSetting, saveFileDialog.FileName);
 
                 ShowInfoDialog($"{saveFileDialog.FileName} 画像出力完了");
             }
