@@ -368,7 +368,9 @@ namespace MojiCollaTool
             
             if (MojiData.TextDirection == TextDirection.Tategaki)
             {
-                // 右端の位置補正に必要なこのブロックの幅だけを計測する。
+                // 行の組み替え直後は親に変更が伝わる前なので、古い幅を使わずに右端を補正する。
+                stackPanel.InvalidateMeasure();
+                backgroundGrid.InvalidateMeasure();
                 backgroundGrid.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 if (previousWidth > 0 && previousWidth != backgroundGrid.DesiredSize.Width)
                 {
